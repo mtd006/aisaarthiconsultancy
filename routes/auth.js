@@ -19,14 +19,23 @@ router.get('/logout', (req, res) => {
 router.post('/api/login', async (req, res) => {
   try {
     const { userId, password, pin } = req.body;
-    const user = await User.findOne({ userId });
+    const trimmedUserId = (userId || '').trim();
+    const escapedUserId = trimmedUserId.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+    const user = await User.findOne({
+      $or: [
+        { userId: { $regex: new RegExp(`^${escapedUserId}$`, 'i') } },
+        { email: { $regex: new RegExp(`^${escapedUserId}$`, 'i') } }
+      ]
+    });
     if (!user) return res.json({ success: false, message: 'Invalid User ID' });
 
     const passOk = await bcrypt.compare(password || '', user.passwordHash || '');
     if (!passOk) return res.json({ success: false, message: 'Invalid password' });
 
-    if (user.role === 'admin' && pin && user.pin && pin !== user.pin) {
-      return res.json({ success: false, message: 'Invalid PIN' });
+    if (user.role === 'admin' && user.pin) {
+      if (!pin || pin !== user.pin) {
+        return res.json({ success: false, message: 'Invalid PIN' });
+      }
     }
     if (user.role === 'client' && user.status !== 'approved') {
       return res.json({ success: false, message: `Account is ${user.status}. Please wait for admin approval.` });
@@ -53,7 +62,8 @@ router.post('/api/register', async (req, res) => {
     if (!d.email || !d.password || !d.companyName) {
       return res.json({ success: false, message: 'Missing required fields' });
     }
-    const exists = await User.findOne({ email: d.email });
+    const escapedEmail = (d.email || '').trim().replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+    const exists = await User.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
     if (exists) return res.json({ success: false, message: 'An account with this email already exists' });
 
     const clientId = generateUniqueId('CL');

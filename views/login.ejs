@@ -45,10 +45,17 @@
     e.preventDefault();
     const alertBox = document.getElementById('alert');
     alertBox.style.display = 'none';
+    const userIdInput = document.getElementById('userId');
+    const passwordInput = document.getElementById('password');
+    const pinInput = document.getElementById('pin');
     try {
       const res = await fetch('/api/login', {
         method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ userId: userId.value.trim(), password: password.value, pin: pin.value.trim() })
+        body: JSON.stringify({
+          userId: userIdInput.value.trim(),
+          password: passwordInput.value,
+          pin: pinInput.value.trim()
+        })
       });
       const data = await res.json();
       if (data.success) { window.location.href = data.redirect; }
